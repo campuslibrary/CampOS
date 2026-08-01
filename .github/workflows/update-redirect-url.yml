@@ -1,0 +1,76 @@
+name: Update CampOS redirect URL
+
+# Two ways to trigger this:
+#
+# 1. Manual (the normal case): Actions tab → "Update CampOS redirect URL"
+#    → "Run workflow" → paste the new URL → Run.
+#
+# 2. Automatic (optional): if CampOS's own deploy workflow lives in another
+#    repo, it can fire this one by sending a repository_dispatch event:
+#
+#      curl -X POST \
+#        -H "Authorization: token $TOKEN" \
+#        -H "Accept: application/vnd.github+json" \
+#        https://api.github.com/repos/<owner>/<this-repo>/dispatches \
+#        -d '{"event_type":"update-redirect-url","client_payload":{"redirect_url":"https://new-url.example.com"}}'
+#
+#    $TOKEN there needs to be a token with write access to this repo
+#    (a fine-grained PAT or a GitHub App token) — the built-in GITHUB_TOKEN
+#    from the *other* repo's workflow can't reach this one.
+
+on:
+  workflow_dispatch:
+    inputs:
+      redirect_url:
+        description: "New URL CampOS should redirect to"
+        required: true
+  repository_dispatch:
+    types: [update-redirect-url]
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve and validate the new URL
+        env:
+          NEW_URL: ${{ github.event.inputs.redirect_url || github.event.client_payload.redirect_url }}
+        run: |
+          if [ -z "$NEW_URL" ]; then
+            echo "::error::No redirect_url was provided."
+            exit 1
+          fi
+          case "$NEW_URL" in
+            https://*|http://*) ;;
+            *)
+              echo "::error::redirect_url must start with http:// or https:// (got: $NEW_URL)"
+              exit 1
+              ;;
+          esac
+          echo "NEW_URL=$NEW_URL" >> "$GITHUB_ENV"
+
+      - name: Update redirect-config.js
+        run: |
+          if [ ! -f redirect-config.js ]; then
+            echo "::error::redirect-config.js not found at repo root — adjust the path in this workflow if it lives elsewhere."
+            exit 1
+          fi
+          sed -i "s|const REDIRECT_URL = \".*\";|const REDIRECT_URL = \"$NEW_URL\";|" redirect-config.js
+          echo "Updated redirect-config.js:"
+          cat redirect-config.js
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add redirect-config.js
+          if git diff --cached --quiet; then
+            echo "No change — REDIRECT_URL was already set to $NEW_URL."
+          else
+            git commit -m "Update CampOS redirect URL to $NEW_URL"
+            git push
+          fi
