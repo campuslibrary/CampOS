@@ -24,10 +24,6 @@
   Still NOT a PWA — no manifest, no service worker, nothing installable.
   Update redirect-config.js whenever hosting changes; this file shouldn't
   need to.
-
-  Safety net: if redirect-config.js fails to load, or REDIRECT_URL is
-  somehow never reached, a quiet "Continue" link fades in after a few
-  seconds so nobody gets stuck looking at an animation forever.
   ============================================================================
 -->
 
@@ -158,6 +154,61 @@
     clip:rect(0,0,0,0); white-space:nowrap; border:0;
   }
 
+  /* ========================
+     DESIGNER WATERMARK
+     Ghost pill, bottom-right. Nearly invisible by default; becomes a
+     solid, fully-legible card on hover/tap. Fixed positioning, so it
+     floats above the page regardless of scroll or viewport size.
+     ======================== */
+  .watermark-capsule{
+    position:fixed;
+    bottom:15px; right:15px;
+    z-index:1000;
+
+    padding:5px 12px;
+    border-radius:99px;
+
+    background:rgba(255,255,255,0.05);
+    backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);
+    border:1px solid rgba(10,10,10,0.08);
+
+    font-family:var(--font-en);
+    font-size:10px;
+    font-weight:500;
+    color:var(--graphite);
+    letter-spacing:0.4px;
+
+    opacity:0.5;
+    transform:scale(1);
+    transition:all 0.3s cubic-bezier(0.25,0.8,0.25,1);
+
+    cursor:default;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .watermark-capsule:hover,
+  .watermark-capsule:active{
+    opacity:1;
+    transform:scale(1.02);
+    background:var(--bg);
+    border-color:var(--hairline);
+    box-shadow:0 4px 12px rgba(0,0,0,0.08);
+  }
+  @media (prefers-color-scheme: dark){
+    .watermark-capsule{
+      background:rgba(255,255,255,0.06);
+      border-color:rgba(255,255,255,0.1);
+    }
+    .watermark-capsule:hover,
+    .watermark-capsule:active{
+      background:#141414;
+      color:var(--ink);
+      border-color:rgba(255,255,255,0.2);
+    }
+  }
+
   /* ---------- motion, gated behind reduced-motion preference ---------- */
   @media (prefers-reduced-motion: no-preference){
     .bg-field{
@@ -241,6 +292,8 @@
     <div class="progress"><div class="progress-fill"></div></div>
     <span class="sr-only">Loading CampOS…</span>
   </div>
+
+  <div class="watermark-capsule">Designed by <span>A.</span></div>
 
   <script>
     (function(){
